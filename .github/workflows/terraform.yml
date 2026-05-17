@@ -12,7 +12,7 @@ on:
 
 env:
   TF_WORKING_DIR: terraform
-  CHECKOV_SARIF_PATH: checkov.sarif
+  CHECKOV_SARIF_PATH: reports/checkov.sarif
   TERRAFORM_VERSION: "1.10.5"
 
 permissions:
