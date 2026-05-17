@@ -73,7 +73,7 @@ jobs:
           pip install -r app/requirements-dev.txt
 
       - name: Run pytest
-        run: pytest tests/ -v --junitxml=../${{ env.TEST_RESULTS_PATH }}
+        run: pytest app/tests/ -v --junitxml=${{ env.TEST_RESULTS_PATH }}
 
       - name: Upload test results
         uses: actions/upload-artifact@v4
