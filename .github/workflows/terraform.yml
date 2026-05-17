@@ -1,0 +1,74 @@
+name: Terraform
+
+on:
+  push:
+    paths:
+      - terraform/**
+      - .github/workflows/terraform.yml
+  pull_request:
+    paths:
+      - terraform/**
+      - .github/workflows/terraform.yml
+
+env:
+  TF_WORKING_DIR: terraform
+  CHECKOV_SARIF_PATH: checkov.sarif
+  TERRAFORM_VERSION: "1.10.5"
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  terraform:
+    name: Terraform Validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: ${{ env.TF_WORKING_DIR }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.3.1
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive
+
+      - name: Initialize Terraform
+        run: terraform init -backend=false
+
+      - name: Validate Terraform configuration
+        run: terraform validate
+
+      - name: Run Terraform unit tests
+        run: terraform test
+
+      - name: Set up TFLint
+        uses: terraform-linters/setup-tflint@v6.2.2
+
+      - name: Run TFLint
+        run: |
+          tflint --init
+          tflint --recursive
+
+      - name: Run Checkov security scan
+        uses: bridgecrewio/checkov-action@master
+        with:
+          directory: ${{ env.TF_WORKING_DIR }}
+          framework: terraform
+          output_format: sarif
+          output_file_path: ${{ env.CHECKOV_SARIF_PATH }}
+          quiet: true
+
+      - name: Upload Checkov SARIF report
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: ${{ env.CHECKOV_SARIF_PATH }}

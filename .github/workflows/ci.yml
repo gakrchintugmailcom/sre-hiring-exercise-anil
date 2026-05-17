@@ -1,16 +1,20 @@
 name: CI
 
-# TODO: Define the trigger events here.
-# The pipeline should run on:
-#   - every push to any branch
-#   - every pull request targeting main
-on: {}
+on:
+  push:
+  pull_request:
+    branches:
+      - main
 
 env:
-  # TODO: Set registry and image name variables here.
-  # REGISTRY: ...
-  # IMAGE_NAME: ...
+  REGISTRY: ghcr.io
   PYTHON_VERSION: "3.13"
+  TEST_RESULTS_PATH: test-results.xml
+  ARTIFACT_RETENTION_DAYS: "7"
+
+permissions:
+  contents: read
+  packages: write
 
 jobs:
 
@@ -24,12 +28,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4.3.1
 
-      # TODO: Set up Python using actions/setup-python@v5.6.0 and the matrix or env variable above
+      - name: Set up Python
+        uses: actions/setup-python@v5.6.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: app/requirements-dev.txt
 
-      # TODO: Install dev dependencies
+      - name: Install dev dependencies
+        run: pip install -r app/requirements-dev.txt
 
-      # TODO: Run flake8 against app/
-
+      - name: Run flake8
+        run: flake8 app/
 
   # ── Job 2: Test ──────────────────────────────────────────────────────────────
   test:
@@ -37,91 +47,49 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
-    # TODO: Add a matrix strategy to test against Python 3.12 and 3.13
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version:
+          - "3.12"
+          - "3.13"
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4.3.1
 
-      # TODO: Set up Python using actions/setup-python@v5.6.0
+      - name: Set up Python
+        uses: actions/setup-python@v5.6.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            app/requirements.txt
+            app/requirements-dev.txt
 
-      # TODO: Install dev and runtime dependencies
+      - name: Install dependencies
+        run: |
+          pip install -r app/requirements.txt
+          pip install -r app/requirements-dev.txt
 
-      # TODO: Run pytest with output saved to a JUnit XML report
+      - name: Run pytest
+        working-directory: app
+        run: pytest tests/ -v --junitxml=../${{ env.TEST_RESULTS_PATH }}
 
-      # TODO: Upload the test report as a workflow artifact
-
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-results-python-${{ matrix.python-version }}
+          path: ${{ env.TEST_RESULTS_PATH }}
+          retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
 
   # ── Job 3: Docker Build & Scan ───────────────────────────────────────────────
   docker-build:
     name: Docker Build & Scan
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
     needs:
       - lint
       - test
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4.3.1
-
-      # TODO: Build the Docker image from app/Dockerfile
-      # Tag it as IMAGE_NAME:SHORT_SHA
-
-      # TODO: Run Trivy vulnerability scan on the built image
-      # Use aquasecurity/trivy-action@v0.36.0
-      # Severity: HIGH,CRITICAL
-      # exit-code: 0 (report only, do not fail)
-      # Output format: table
-
-      # TODO: Push the image to GHCR, only on push to main
-      # Use the short SHA as the image tag
-      # Gate this step so it does NOT run on PRs from forks
-
-
-
-  # ── Job 4: Terraform Validate ─────────────────────────────────────────────────
-  terraform:
-    name: Terraform Validate
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    # TODO: Make this job only run when files under terraform/ have changed.
-    # Note: path filters (paths:) only work at the workflow trigger level, not per job.
-    # Two options:
-    #   Option A: Move this job into a separate workflow file (e.g. terraform.yml)
-    #             and add on.push.paths / on.pull_request.paths there.
-    #   Option B: Add a preliminary job using dorny/paths-filter to detect changed paths,
-    #             output a flag and add an if: condition to this job.
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4.3.1
-
-      # TODO: Set up Terraform using hashicorp/setup-terraform@v4.0.1
-
-      # TODO: Run terraform fmt -check -recursive
-
-      # TODO: Run terraform init -backend=false
-
-      # TODO: Run terraform validate
-
-      # TODO: Run terraform test
-      # The test suite is in terraform/tests/unit.tftest.hcl and uses mock_provider,
-      # so no AWS credentials are needed. This step must pass for the job to succeed.
-      # Do NOT add continue-on-error here.
-
-      # TODO: Set up tflint using terraform-linters/setup-tflint@v6.2.2
-      # Then run: tflint --init && tflint --recursive
-
-      # TODO: Run a static security scan against the terraform/ directory
-      # Option A (recommended): bridgecrewio/checkov-action@master
-      #   - directory: terraform/
-      #   - output_format: sarif
-      #   - output_file_path: checkov.sarif
-      # Option B: aquasecurity/trivy-action@v0.36.0 with scan-type: config
-      #   (trivy already supports IaC scanning natively, no extra action needed)
-      # Note: aquasecurity/tfsec-action is deprecated; tfsec merged into Trivy
-
-      # TODO: Upload the SARIF report to GitHub Security tab
-      # Use github/codeql-action/upload-sarif@v3
+    uses: ./.github/workflows/docker-build.yml
+    with:
+      registry: ${{ env.REGISTRY }}
+    secrets: inherit

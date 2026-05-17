@@ -15,7 +15,7 @@ def test_health_returns_200(client):
 
 
 def test_health_returns_ok_status(client):
-    data = response = client.get("/health").get_json()
+    data = client.get("/health").get_json()
     assert data["status"] == "ok"
 
 
