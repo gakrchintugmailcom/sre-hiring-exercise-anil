@@ -74,8 +74,8 @@ jobs:
 
       - name: Run pytest
         run: |
-        export PYTHONPATH=$PYTHONPATH:$(pwd)
-        pytest app/tests/ -v --junitxml=${{ env.TEST_RESULTS_PATH }}
+          export PYTHONPATH=$PYTHONPATH:$(pwd)
+          pytest app/tests/ -v --junitxml=${{ env.TEST_RESULTS_PATH }}
 
       - name: Upload test results
         uses: actions/upload-artifact@v4
