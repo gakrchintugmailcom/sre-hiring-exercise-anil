@@ -91,5 +91,5 @@ jobs:
       - test
     uses: ./.github/workflows/docker-build.yml
     with:
-      registry: ${{ env.REGISTRY }}
+      registry: ghcr.io
     secrets: inherit
