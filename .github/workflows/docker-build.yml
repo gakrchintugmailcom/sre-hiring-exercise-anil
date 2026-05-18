@@ -32,7 +32,7 @@ jobs:
           REGISTRY: ${{ env.REGISTRY }}
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3.10.0
+        uses: docker/setup-buildx-action@v4.0.0
 
       - name: Build Docker image
         uses: docker/build-push-action@v6.18.0
