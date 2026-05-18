@@ -10,6 +10,8 @@ override.tf.json
 *_override.tf.json
 
 # Python
+.venv/
+venv/
 __pycache__/
 *.py[cod]
 *.pyo
