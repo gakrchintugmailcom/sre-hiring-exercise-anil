@@ -51,7 +51,7 @@ jobs:
         run: terraform test
 
       - name: Set up TFLint
-        uses: terraform-linters/setup-tflint@v6.2.2
+        uses: terraform-linters/setup-tflint@v6.3.0
 
       - name: Run TFLint
         run: |
